@@ -12,7 +12,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 import requests
 
 logger = logging.getLogger("deploy.py")
@@ -175,11 +175,7 @@ def send_media_group(telegram_bot_token: str,
                      read_timeout: float = 30,
                      telegram_uri: str = "https://api.telegram.org",
                      topic_id: Optional[str] = None) -> None:
-    """
-    Send a single message to a given Telegram Chat with a given API token
-    containing multiple files with a capture to the last one.
-    With topic_id, the message goes to that topic of a group with topics.
-    """
+    """Send one document or an album with the caption on its last document."""
     assert isinstance(telegram_bot_token, str)
     assert isinstance(telegram_chat_id, str)
     assert isinstance(files, list)
@@ -193,31 +189,27 @@ def send_media_group(telegram_bot_token: str,
         logger.error("Too many files to send")
         sys.exit(1)
 
-    media_json_array: List[Dict[str, str] | None] = [None] * len(files)
-
-    for idx in range(0, len(files) - 1):
-        media_json_array[idx] = {"type": "document", "media": f"attach://file{idx + 1}"}
-
-    media_json_array[len(files) - 1] = {
-        "type": "document",
-        "media": f"attach://file{len(files)}",
-        "caption": caption
-    }
-
-    media_payload = {
-        'chat_id': telegram_chat_id,
-        'media': json.dumps(media_json_array)
-    }
+    media_payload = {"chat_id": telegram_chat_id}
     if topic_id:
         media_payload['message_thread_id'] = topic_id
-    logger.debug(f"Sending media payload: {json.dumps(media_payload)}")
+
+    if len(files) == 1:
+        method = "sendDocument"
+        names = ["document"]
+        media_payload["caption"] = caption
+    else:
+        method = "sendMediaGroup"
+        names = [f"file{i}" for i in range(1, len(files) + 1)]
+        media = [{"type": "document", "media": f"attach://{name}"} for name in names]
+        media[-1]["caption"] = caption
+        media_payload["media"] = json.dumps(media)
 
     with ExitStack() as stack:
         files_payload = {
-            f"file{idx}": stack.enter_context(open(path, "rb"))
-            for idx, path in enumerate(files, start=1)
+            name: stack.enter_context(open(path, "rb"))
+            for name, path in zip(names, files)
         }
-        url = f"{telegram_uri}/bot{telegram_bot_token}/sendMediaGroup"
+        url = f"{telegram_uri.rstrip('/')}/bot{telegram_bot_token}/{method}"
         try:
             response = requests.post(url, data=media_payload, files=files_payload, timeout=read_timeout)
         except requests.RequestException as exc:
@@ -251,7 +243,7 @@ def send_media_group(telegram_bot_token: str,
         logger.error("Telegram API call failed (HTTP %d). %s", response.status_code, description)
         sys.exit(1)
 
-    logger.info("Files have been send.")
+    logger.info("Sent %d %s via %s.", len(files), "file" if len(files) == 1 else "files", method)
 
 def main():
     logging.basicConfig(level=logging.INFO)

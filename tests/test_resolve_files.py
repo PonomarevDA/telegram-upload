@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-import os
+import json
 import sys
-import pytest
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -132,29 +135,63 @@ def test_resolve_topic_rejects_non_numbers():
     with pytest.raises(ValueError):
         resolve_topic("-1001234567890", None, "general")
 
-class FakeResponse:
-    status_code = 200
-    text = '{"ok": true}'
 
-    def json(self):
-        return {"ok": True}
+@pytest.mark.parametrize("count, method, topic", [
+    (1, "sendDocument", None),
+    (1, "sendDocument", "2"),
+    (2, "sendMediaGroup", "2"),
+    (10, "sendMediaGroup", None),
+])
+def test_upload_multipart_request(tmp_path, monkeypatch, count, method, topic):
+    paths = [tmp_path / f"build {i}.bin" for i in range(count)]
+    for i, path in enumerate(paths):
+        path.write_bytes(bytes([i, 0, 255]))
+    sent = []
 
-def test_send_media_group_sends_topic(tmp_path : Path, monkeypatch):
-    test_file = tmp_path / "test.bin"
-    test_file.write_text("sample content")
-    sent = {}
+    # Inspect the actual multipart body after requests has encoded the files.
+    def capture(self, request, **kwargs):
+        sent.append(request)
+        assert kwargs["timeout"] == 42
+        response = deploy.requests.Response()
+        response.status_code = 200
+        response._content = b'{"ok":true}'
+        return response
 
-    def fake_post(url, data, files, timeout):
-        sent.update(data)
-        return FakeResponse()
+    monkeypatch.setattr(deploy.requests.adapters.HTTPAdapter, "send", capture)
+    caption = "Release 🚀\nBuild 42"
+    send_media_group("token", "chat", paths, caption, 42, "https://api.example.org", topic)
 
-    monkeypatch.setattr(deploy.requests, "post", fake_post)
-    send_media_group("token", "-1001234567890", [test_file], "caption", topic_id="2")
-    assert sent["message_thread_id"] == "2"
+    request, = sent
+    assert request.method == "POST"
+    assert request.url == f"https://api.example.org/bottoken/{method}"
+    header = f"Content-Type: {request.headers['Content-Type']}\r\n\r\n".encode()
+    body = BytesParser(policy=policy.default).parsebytes(header + request.body)
+    parts = {p.get_param("name", header="content-disposition"): p for p in body.iter_parts()}
+    assert parts.pop("chat_id").get_payload(decode=True) == b"chat"
+    if topic:
+        assert parts.pop("message_thread_id").get_payload(decode=True) == topic.encode()
 
-    sent.clear()
-    send_media_group("token", "-1001234567890", [test_file], "caption")
-    assert "message_thread_id" not in sent
+    if count == 1:
+        assert parts.pop("caption").get_payload(decode=True) == caption.encode()
+        names = ["document"]
+    else:
+        names = [f"file{i}" for i in range(1, count + 1)]
+        expected = [{"type": "document", "media": f"attach://{name}"} for name in names]
+        expected[-1]["caption"] = caption
+        assert json.loads(parts.pop("media").get_payload(decode=True)) == expected
+
+    assert set(parts) == set(names)
+    for name, path in zip(names, paths):
+        assert parts[name].get_filename() == path.name
+        assert parts[name].get_payload(decode=True) == path.read_bytes()
+
+
+@pytest.mark.parametrize("count", [0, 11])
+def test_upload_rejects_invalid_file_count(count, monkeypatch):
+    monkeypatch.setattr(deploy.requests, "post", lambda *a, **kw: pytest.fail("unexpected upload"))
+    with pytest.raises(SystemExit) as exc:
+        send_media_group("token", "chat", [Path("missing")] * count, "caption")
+    assert exc.value.code == 1
 
 
 def test_send_media_group_explains_unauthorized(tmp_path, monkeypatch, caplog):
