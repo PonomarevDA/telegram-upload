@@ -18,9 +18,6 @@ jobs:
           mkdir -p build/release
           echo "Test" > build/release/test.bin
 
-      - run: pwd
-      - run: ls -la
-
       - name: Run action (self-test)
         uses: ./.  # reference the action in the current repo
         with:
@@ -76,9 +73,6 @@ jobs:
           mkdir -p build/release
           echo "Test" > build/release/test.bin
           echo "Symbols" > "build/release/test symbols.elf"
-
-      - run: pwd
-      - run: ls -la
 
       - name: Run action (self-test)
         uses: ./.  # reference the action in the current repo
