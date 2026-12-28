@@ -146,3 +146,43 @@ def test_send_media_group_explains_unauthorized(tmp_path, monkeypatch, caplog):
         "The bot token is invalid or has been revoked.\n"
         "This commonly happens after regenerating a token via @BotFather."
     ]
+
+
+@pytest.mark.parametrize("error", [deploy.requests.ConnectionError, deploy.requests.Timeout])
+def test_request_error_hides_token_and_closes_files(tmp_path, monkeypatch, caplog, error):
+    test_file = tmp_path / "test.bin"
+    test_file.touch()
+    handles = []
+
+    def fail(url, data, files, timeout):
+        handles.extend(files.values())
+        raise error(f"Request failed for {url}")
+
+    monkeypatch.setattr(deploy.requests, "post", fail)
+    with pytest.raises(SystemExit) as exc:
+        send_media_group("123:secret", "chat", [test_file], "caption")
+
+    assert exc.value.code == 1
+    assert handles and all(handle.closed for handle in handles)
+    assert error.__name__ in caplog.text
+    assert "123:secret" not in caplog.text
+
+
+@pytest.mark.parametrize("status, body", [
+    (502, b"<html>Failed at /bot123:secret/</html>"),
+    (400, b'{"ok":false,"description":"Failed at /bot123:secret/"}'),
+    (200, b'{"ok":false,"description":"Request failed"}'),
+])
+def test_error_response_hides_token(tmp_path, monkeypatch, caplog, status, body):
+    test_file = tmp_path / "test.bin"
+    test_file.touch()
+    response = deploy.requests.Response()
+    response.status_code = status
+    response._content = body
+    monkeypatch.setattr(deploy.requests, "post", lambda *args, **kwargs: response)
+
+    with pytest.raises(SystemExit):
+        send_media_group("123:secret", "chat", [test_file], "caption")
+
+    assert f"HTTP {status}" in caplog.text
+    assert "123:secret" not in caplog.text

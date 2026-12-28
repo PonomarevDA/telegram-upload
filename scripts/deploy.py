@@ -8,6 +8,7 @@ import sys
 import logging
 import argparse
 import subprocess
+from contextlib import ExitStack
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -204,16 +205,21 @@ def send_media_group(telegram_bot_token: str,
         media_payload['message_thread_id'] = topic_id
     logger.debug(f"Sending media payload: {json.dumps(media_payload)}")
 
-    files_payload = {}
-    for idx in range(len(files)):
-        files_payload[f"file{idx + 1}"] = open(files[idx], 'rb')
-    logger.debug(f"Sending files payload: {', '.join(files_payload.keys())}")
-
-    url = f"{telegram_uri}/bot{telegram_bot_token}/sendMediaGroup"
-    response = requests.post(url, data=media_payload, files=files_payload, timeout=read_timeout)
-
-    for file in files_payload.values():
-        file.close()
+    with ExitStack() as stack:
+        files_payload = {
+            f"file{idx}": stack.enter_context(open(path, "rb"))
+            for idx, path in enumerate(files, start=1)
+        }
+        url = f"{telegram_uri}/bot{telegram_bot_token}/sendMediaGroup"
+        try:
+            response = requests.post(url, data=media_payload, files=files_payload, timeout=read_timeout)
+        except requests.RequestException as exc:
+            # The exception text can include the full URL with the bot token.
+            logger.error(
+                "Telegram request failed (%s). Check the network connection and api_uri.",
+                type(exc).__name__,
+            )
+            sys.exit(1)
 
     if response.status_code == 401:
         logger.error(
@@ -224,19 +230,18 @@ def send_media_group(telegram_bot_token: str,
         sys.exit(1)
 
     try:
-        response.json()
+        result = response.json()
     except ValueError:
-        logger.error(
-            "Telegram API returned non-JSON or invalid JSON (status %s): %s",
-            response.status_code, response.text
-        )
+        logger.error("Telegram API returned invalid JSON (HTTP %d).", response.status_code)
         sys.exit(1)
 
-    if response.status_code != 200:
-        logger.error(
-            "Telegram API call failed (HTTP %d). Response text: %s",
-            response.status_code, response.text
-        )
+    if not isinstance(result, dict):
+        logger.error("Unexpected Telegram API response (HTTP %d).", response.status_code)
+        sys.exit(1)
+
+    if response.status_code != 200 or result.get("ok") is not True:
+        description = str(result.get("description", "Unknown error")).replace(telegram_bot_token, "***")
+        logger.error("Telegram API call failed (HTTP %d). %s", response.status_code, description)
         sys.exit(1)
 
     logger.info("Files have been send.")
