@@ -215,6 +215,14 @@ def send_media_group(telegram_bot_token: str,
     for file in files_payload.values():
         file.close()
 
+    if response.status_code == 401:
+        logger.error(
+            "❌ Telegram authentication failed (HTTP 401 Unauthorized).\n\n"
+            "The bot token is invalid or has been revoked.\n"
+            "This commonly happens after regenerating a token via @BotFather."
+        )
+        sys.exit(1)
+
     try:
         response.json()
     except ValueError:
