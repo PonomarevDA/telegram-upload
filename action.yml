@@ -28,7 +28,7 @@ inputs:
     required: false
 
   files:
-    description: "One or more file paths or glob patterns (e.g. \"build/*.bin\" \"my_firmware.elf\")"
+    description: "File paths or glob patterns, one per line (up to 10 files)."
     required: true
   message:
     description: "Message to the last file"
