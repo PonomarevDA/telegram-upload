@@ -4,7 +4,7 @@ set -e
 mkdir -p /github/workspace
 cd /github/workspace
 
-# git config fixes "detected dubious ownership in repository" error
+# Trust the workspace mounted by the runner.
 git config --global --add safe.directory /github/workspace
 
 python /action/scripts/deploy.py \
