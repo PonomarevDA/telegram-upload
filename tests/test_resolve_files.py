@@ -9,6 +9,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import deploy
 from deploy import BuildTypeEnum, GitInfo, resolve_files, resolve_target, resolve_topic, send_media_group
 
+
+@pytest.mark.parametrize("token", ["", "  \t\n"])
+def test_empty_token_fails_before_upload(token, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["deploy.py", "--bot-token", token, "--files", "missing"])
+    with pytest.raises(SystemExit) as exc:
+        deploy.main()
+
+    assert exc.value.code == 2
+    assert "bot_token is empty. Check the Actions secret" in capsys.readouterr().err
+
+
 def test_resolve_files_relative_literal(tmp_path : Path, monkeypatch):
     test_file = tmp_path / "test.txt"
     test_file.write_text("sample content")

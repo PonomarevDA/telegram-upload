@@ -294,6 +294,9 @@ def main():
 
     args = parser.parse_args()
 
+    if not args.bot_token.strip():
+        parser.error("bot_token is empty. Check the Actions secret passed to bot_token.")
+
     logger.setLevel(logging.INFO if not args.verbose else logging.DEBUG)
 
     logger.debug(f'In directory: {os.getcwd()}')
