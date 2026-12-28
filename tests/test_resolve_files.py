@@ -54,7 +54,35 @@ def test_resolve_files_pattern(tmp_path : Path, monkeypatch):
 
 def test_resolve_files_no_files():
     with pytest.raises(FileNotFoundError):
-        resolve_files("Not a file")
+        resolve_files(["Not a file"])
+
+
+def test_multiline_files_input(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    paths = [Path("build one.bin"), Path("release.elf")]
+    for path in paths:
+        path.touch()
+    monkeypatch.setattr(sys, "argv", [
+        "deploy.py", "--bot-token", "token", "--chat-id", "chat",
+        "--files", "build one.bin\r\n  \r\n*.elf\n*.bin\n",
+    ])
+    sent = []
+    monkeypatch.setattr(deploy, "send_media_group", lambda token, chat, files, *args: sent.extend(files))
+    deploy.main()
+    assert sent == paths
+
+
+def test_separate_cli_patterns_still_work(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Path("a.bin").touch()
+    Path("b.elf").touch()
+    assert resolve_files(["*.bin", "*.elf"]) == [Path("a.bin"), Path("b.elf")]
+
+
+def test_blank_files_input():
+    with pytest.raises(FileNotFoundError):
+        resolve_files([" \n\n"])
+
 
 def test_resolve_target_supports_legacy_chat_id():
     assert resolve_target(None, "12345", BuildTypeEnum.DEV, None) == "12345"

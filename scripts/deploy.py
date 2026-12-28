@@ -134,6 +134,13 @@ def resolve_files(patterns: List[str|Path]) -> List[Path]:
     Raise exceptions on failure:
         FileNotFoundError if no files have been found
     """
+    # Docker actions pass a YAML block scalar as one argument. Spaces belong to filenames.
+    patterns = [
+        line.strip()
+        for pattern in patterns
+        for line in str(pattern).splitlines()
+        if line.strip()
+    ]
     all_matched = []
 
     logger.debug(f"Resolving patterns: {' '.join(map(str, patterns))}")
@@ -284,7 +291,7 @@ def main():
     parser.add_argument('--message', default=" ",
                         help="An optional message appended to the last file")
 
-    parser.add_argument('--add-git-info', default=False,
+    parser.add_argument('--add-git-info', type=str2bool, default=False,
                         help='If true, append info about the latest git commit.')
 
     parser.add_argument('--timeout', default=float(30),
@@ -317,7 +324,7 @@ def main():
     # Build final message
     message = f"{args.message}\n"
     info = None
-    if args.add_git_info.strip().lower() in ["true", "1", "yes", "on"]:
+    if args.add_git_info:
         info = get_git_info(args.commit_history)
         if info is None:
             message += "Could not retrieve Git commit info. Are you in a Git repo?\n"

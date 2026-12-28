@@ -75,6 +75,7 @@ jobs:
         run: |
           mkdir -p build/release
           echo "Test" > build/release/test.bin
+          echo "Symbols" > "build/release/test symbols.elf"
 
       - run: pwd
       - run: ls -la
@@ -85,7 +86,9 @@ jobs:
           bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           target: ${{ secrets.TARGET }}
           build_type: 'main'
-          files: build/release/*.bin
+          files: |
+            build/release/*.bin
+            build/release/test symbols.elf
           message: "Test from self-test workflow (inside_container)"
           add_git_info: "true"
 
