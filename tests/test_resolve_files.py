@@ -116,3 +116,22 @@ def test_send_media_group_sends_topic(tmp_path : Path, monkeypatch):
     sent.clear()
     send_media_group("token", "-1001234567890", [test_file], "caption")
     assert "message_thread_id" not in sent
+
+
+def test_send_media_group_explains_unauthorized(tmp_path, monkeypatch, caplog):
+    test_file = tmp_path / "test.bin"
+    test_file.touch()
+    response = deploy.requests.Response()
+    response.status_code = 401
+    response._content = b'{"ok":false,"error_code":401,"description":"Unauthorized"}'
+    monkeypatch.setattr(deploy.requests, "post", lambda *args, **kwargs: response)
+
+    with pytest.raises(SystemExit) as exc:
+        send_media_group("token", "chat", [test_file], "caption")
+
+    assert exc.value.code == 1
+    assert caplog.messages == [
+        "❌ Telegram authentication failed (HTTP 401 Unauthorized).\n\n"
+        "The bot token is invalid or has been revoked.\n"
+        "This commonly happens after regenerating a token via @BotFather."
+    ]
