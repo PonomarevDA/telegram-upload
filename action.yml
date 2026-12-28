@@ -2,6 +2,10 @@ name: "Telegram Upload"
 description: "Send build artifacts, logs, or release files to a Telegram chat or forum topic."
 author: "PonomarevDA"
 
+branding:
+  icon: send
+  color: blue
+
 inputs:
   bot_token:
     description: "Telegram bot token from @BotFather."
