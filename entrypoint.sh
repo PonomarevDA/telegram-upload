@@ -2,10 +2,7 @@
 set -e
 
 mkdir -p /github/workspace
-pwd
-ls -la .
 cd /github/workspace
-ls -la .
 
 # git config fixes "detected dubious ownership in repository" error
 git config --global --add safe.directory /github/workspace
