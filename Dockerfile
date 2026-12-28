@@ -1,7 +1,7 @@
 # Use a minimal base image with Python 3.12 to keep image size small.
 FROM python:3.12-alpine
 
-# We expects a user code to be exactly in /github/workspace because GitHub mounts this location
+# GitHub mounts the workspace here.
 WORKDIR /github/workspace
 
 # Allows Git to see .git across mount points

@@ -1,29 +1,28 @@
-# action.yml
 name: "Telegram Upload"
-description: "Uploads files to a Telegram chat"
+description: "Send build artifacts, logs, or release files to a Telegram chat or forum topic."
 author: "PonomarevDA"
 
 inputs:
   bot_token:
-    description: "Telegram Bot Token"
+    description: "Telegram bot token from @BotFather."
     required: true
   chat_id:
-    description: "Telegram Chat ID. Legacy input; use target for build-type based routing."
+    description: "Destination chat ID. Use target to route files by build type."
     required: false
 
   target:
-    description: "A json object with the following fields: 'channel_id': <channel_id>, 'dev1_name': <dev1_chat_id> ... 'devN_name': <devN_chat_id>. 
-                  The channel is for stable builds and dev name to chat_id map github usernames to their Telegram chat ids."
+    description: >-
+      JSON object with a default channel_id and optional chat IDs keyed by Git author name.
+      Author routing requires a dev build with add_git_info enabled.
     required: false
 
   topic_id:
-    description: "Topic (message thread) ID in a group with topics: 2 in the link t.me/c/<chat>/2/<message>.
-                  It applies to chat_id or the target's channel_id, not to a developer's own chat."
+    description: "Forum topic ID for chat_id or the default channel_id."
     required: false
     default: ""
 
   build_type:
-    description: "Build type (e.g. tag, main, dev)"
+    description: "Build type (dev, main, or tag)."
     default: "dev"
     required: false
 
@@ -31,19 +30,19 @@ inputs:
     description: "File paths or glob patterns, one per line (up to 10 files)."
     required: true
   message:
-    description: "Message to the last file"
+    description: "Caption for the last file."
     required: true
   add_git_info:
-    description: "If true, then append info about the latest git commit and tag in the git repo."
+    description: "Append Git commit and tag information to the caption."
     required: false
     default: "false"
   timeout:
-    description: "Read request timeout. By default 30 seconds."
+    description: "Request timeout in seconds."
     required: false
     default: "30"
 
   api_uri:
-    description: "If set, uses this URI for the Telegram API."
+    description: "Base URL of the Telegram Bot API server."
     required: false
     default: "https://api.telegram.org"
 
@@ -53,7 +52,7 @@ inputs:
     default: "false"
 
   commit_history:
-    description: "Number of commits to include in the commit history"
+    description: "Number of recent commits to include in the caption."
     required: false
     default: "3"
 

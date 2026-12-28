@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Send a group of files to a Telegram chat using a bot token.
+Send files to a Telegram chat using a bot token.
 """
 import json
 import os
@@ -77,11 +77,11 @@ def resolve_topic(chat: str, target: Optional[str], topic_id: Optional[str]) -> 
 
 def get_git_info(num_commits: int) -> Optional[GitInfo]:
     """
-    Return a string summarizing the current Git commit.
+    Collect Git metadata for the caption and developer routing.
     """
 
     def run_git_command(args):
-        """Helper to run a git command and return stripped string output, or None on failure."""
+        """Return the trimmed output of a Git command."""
         return subprocess.check_output(args).decode('utf-8').strip()
 
     try:
@@ -114,10 +114,7 @@ def get_git_info(num_commits: int) -> Optional[GitInfo]:
 
     except subprocess.CalledProcessError as e:
         logger.error(e)
-        "Could not retrieve Git commit info. Are you in a Git repo?"
         return None
-
-    return git_info.replace('"', "'")  # Escape quotes for JSON
 
 def resolve_files(patterns: List[str|Path]) -> List[Path]:
     """
@@ -273,7 +270,7 @@ def main():
                         help='Topic (message thread) ID in the group of --chat-id or channel_id')
 
     parser.add_argument('--build-type', default=BuildTypeEnum.DEV,
-                        help='Which build type is this (dev, tag, main)',
+                        help='Build type (dev, tag, or main)',
                         choices=[x.value for x in BuildTypeEnum],
                         type=BuildTypeEnum)
 
@@ -281,17 +278,17 @@ def main():
                         help='File paths or glob patterns (e.g. "build/*.bin" "firmware.elf")')
 
     parser.add_argument('--message', default=" ",
-                        help="An optional message appended to the last file")
+                        help="Caption for the last file")
 
     parser.add_argument('--add-git-info', type=str2bool, default=False,
-                        help='If true, append info about the latest git commit.')
+                        help='Append Git commit and tag information to the caption.')
 
     parser.add_argument('--timeout', default=float(30),
-                        help='Read request timeout. By default 30 seconds.')
+                        help='Request timeout in seconds (default: 30).')
     parser.add_argument('--api_uri', default="https://api.telegram.org",
                         help='If set, uses this URI for the Telegram API.')
     parser.add_argument('--commit_history', default=3, type=int,
-                        help='Number of commits to include in the commit history')
+                        help='Number of recent commits to include in the caption')
 
     parser.add_argument('--verbose', type=str2bool, required=False, default=False)
 
